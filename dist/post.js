@@ -59406,7 +59406,7 @@ function quarantineEntry(rootResolved, relPath, quarantineDir, mounts, rename, k
     const src = path.join(rootResolved, relPath);
     if (mounts.includes(src)) {
         kept.push(relPath);
-        return false;
+        return { kind: "left-in-place" };
     }
     if (hasNestedMount(src, mounts)) {
         let movedAny = false;
@@ -59415,21 +59415,21 @@ function quarantineEntry(rootResolved, relPath, quarantineDir, mounts, rename, k
             children = fs.readdirSync(src);
         }
         catch {
-            return false;
+            return { kind: "left-in-place" };
         }
         for (const child of children) {
             const childRel = path.join(relPath, child);
-            if (quarantineEntry(rootResolved, childRel, quarantineDir, mounts, rename, kept)) {
+            if (quarantineEntry(rootResolved, childRel, quarantineDir, mounts, rename, kept).kind === "moved") {
                 movedAny = true;
             }
         }
-        return movedAny;
+        return { kind: movedAny ? "moved" : "left-in-place" };
     }
     const dst = path.join(quarantineDir, relPath);
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     try {
         rename(src, dst);
-        return true;
+        return { kind: "moved" };
     }
     catch (err) {
         // A host-managed mount point (gh-runner overlays the toolchain CAS on
@@ -59437,10 +59437,15 @@ function quarantineEntry(rootResolved, relPath, quarantineDir, mounts, rename, k
         // which verifies it, so keep it rather than abort the recovery and
         // leave the stale session wedging every later job.
         const code = err.code;
+        // Linux requires write access to a directory when changing its parent.
+        // A foreign-owned .trash contains only discarded data and can stay put.
+        if (relPath === ".trash" && (code === "EACCES" || code === "EPERM")) {
+            return { kind: "retained-trash", code };
+        }
         if (code !== "EBUSY" && code !== "EXDEV")
             throw err;
         kept.push(relPath);
-        return false;
+        return { kind: "left-in-place" };
     }
 }
 function removePathBounded(target, remainingMs) {
@@ -59657,8 +59662,11 @@ function openPersistentSession(root, identity, opts = {}) {
             const quarantine = path.join(stateDir, `quarantine-${now()}-${process.pid}`);
             fs.mkdirSync(quarantine, { recursive: true });
             for (const name of entries) {
-                if (quarantineEntry(resolvedRoot, name, quarantine, rootMounts, rename, kept)) {
+                const entry = quarantineEntry(resolvedRoot, name, quarantine, rootMounts, rename, kept);
+                if (entry.kind === "moved")
                     quarantined.push(name);
+                if (entry.kind === "retained-trash") {
+                    detail += `; retained discardable .trash after quarantine rename failed with ${entry.code}`;
                 }
             }
             fsyncDir(root);
