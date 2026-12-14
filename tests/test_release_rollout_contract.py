@@ -124,7 +124,10 @@ def test_install_smoke_runs_every_platform_that_uses_the_default_wheel_fallback(
     parsed = yaml.safe_load(workflow)
     smoke_runs_on = str(parsed["jobs"]["wheel-fallback-smoke"]["runs-on"])
     assert "matrix.runner == 'ubuntu-24.04'" in smoke_runs_on
-    assert "fromJSON(vars.FORGE_POOL_LABELS)" in smoke_runs_on
+    assert (
+        "fromJSON(needs.pool-status.outputs.priority || vars.FORGE_POOL_LABELS)"
+        in smoke_runs_on
+    )
     assert "|| matrix.runner" in smoke_runs_on
     assert "cargo-chef 0.1.73" in workflow
     assert "soldr-daemon --help" in workflow
