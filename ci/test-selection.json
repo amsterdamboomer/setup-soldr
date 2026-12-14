@@ -24,7 +24,8 @@
       "__tests__/run-pipe.test.ts",
       "__tests__/persistent-root.test.ts",
       "__tests__/scope-lower.test.ts",
-      "__tests__/download-mirror.test.ts"
+      "__tests__/download-mirror.test.ts",
+      "__tests__/ci-debuginfo.test.ts"
     ],
     "contract": [
       "__tests__/dylint-contract.test.ts",
@@ -160,6 +161,7 @@
         "src/lib/persistent-root.ts",
         "src/lib/scope-lower.ts",
         "src/lib/download-mirror.ts",
+        "src/lib/ci-debuginfo.ts",
         "src/lib/optional-attempt.ts",
         "src/lib/cook-local-store.ts",
         "src/lib/cache-ledger.ts",

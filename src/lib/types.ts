@@ -168,6 +168,8 @@ export interface RawInputs {
   downloadMirror: string;
   /** `zstd-level`: auto, or 1..19. */
   zstdLevel: string;
+  /** `ci-debuginfo` (forge-ci/gh-runner#1459): auto or full. */
+  ciDebuginfo?: string;
   /** forge-ci/soldr#4708/#4717/#4259: Git-DAG snapshot remote mirror URL. */
   snapshotRemote?: string;
   /** auto | true | false: pre-build `soldr cache snapshot restore --remote`. */

@@ -60,6 +60,7 @@ import {
   resolveCacheProfileInput,
 } from "./lib/local-profile.js";
 import { resolveZstdLevel, zstdLevelExports } from "./lib/zstd-level.js";
+import { resolveCiDebuginfo } from "./lib/ci-debuginfo.js";
 import {
   markPhase,
   finishPhase,
@@ -568,6 +569,15 @@ export async function run(): Promise<void> {
     } catch {
       /* the summary is diagnostics only */
     }
+  }
+  // ci-debuginfo (forge-ci/gh-runner#1459): lean cargo output on forge dyn
+  // runners; only unset variables are exported.
+  {
+    const lean = resolveCiDebuginfo(inputs.ciDebuginfo, process.env);
+    for (const note of lean.ignored) logger.warning(`ci-debuginfo: ${note}`);
+    for (const [name, value] of Object.entries(lean.exports)) core.exportVariable(name, value);
+    const exported = Object.entries(lean.exports).map(([k, v]) => `${k}=${v}`);
+    logger.log(`ci-debuginfo: ${[...lean.notes, ...(exported.length ? [`exported ${exported.join(" ")}`] : [])].join("; ")}`);
   }
   const result = await resolveSetup(ctx, inputs);
   await applyResolveResult(result);
