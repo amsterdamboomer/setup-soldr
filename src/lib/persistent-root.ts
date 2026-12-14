@@ -799,6 +799,10 @@ function hasNestedMount(dir: string, mounts: readonly string[]): boolean {
   return mounts.some((m) => isStrictDescendant(dir, m));
 }
 
+type QuarantineOutcome =
+  | { kind: "moved" | "left-in-place" }
+  | { kind: "retained-trash"; code: "EACCES" | "EPERM" };
+
 function quarantineEntry(
   rootResolved: string,
   relPath: string,
@@ -806,11 +810,11 @@ function quarantineEntry(
   mounts: readonly string[],
   rename: (from: string, to: string) => void,
   kept: string[],
-): boolean {
+): QuarantineOutcome {
   const src = path.join(rootResolved, relPath);
   if (mounts.includes(src)) {
     kept.push(relPath);
-    return false;
+    return { kind: "left-in-place" };
   }
   if (hasNestedMount(src, mounts)) {
     let movedAny = false;
@@ -818,30 +822,35 @@ function quarantineEntry(
     try {
       children = fs.readdirSync(src);
     } catch {
-      return false;
+      return { kind: "left-in-place" };
     }
     for (const child of children) {
       const childRel = path.join(relPath, child);
-      if (quarantineEntry(rootResolved, childRel, quarantineDir, mounts, rename, kept)) {
+      if (quarantineEntry(rootResolved, childRel, quarantineDir, mounts, rename, kept).kind === "moved") {
         movedAny = true;
       }
     }
-    return movedAny;
+    return { kind: movedAny ? "moved" : "left-in-place" };
   }
   const dst = path.join(quarantineDir, relPath);
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   try {
     rename(src, dst);
-    return true;
+    return { kind: "moved" };
   } catch (err) {
     // A host-managed mount point (gh-runner overlays the toolchain CAS on
     // <root>/rustup) cannot be renamed. Its content belongs to the host,
     // which verifies it, so keep it rather than abort the recovery and
     // leave the stale session wedging every later job.
     const code = (err as NodeJS.ErrnoException).code;
+    // Linux requires write access to a directory when changing its parent.
+    // A foreign-owned .trash contains only discarded data and can stay put.
+    if (relPath === ".trash" && (code === "EACCES" || code === "EPERM")) {
+      return { kind: "retained-trash", code };
+    }
     if (code !== "EBUSY" && code !== "EXDEV") throw err;
     kept.push(relPath);
-    return false;
+    return { kind: "left-in-place" };
   }
 }
 
@@ -1093,8 +1102,10 @@ export function openPersistentSession(
       const quarantine = path.join(stateDir, `quarantine-${now()}-${process.pid}`);
       fs.mkdirSync(quarantine, { recursive: true });
       for (const name of entries) {
-        if (quarantineEntry(resolvedRoot, name, quarantine, rootMounts, rename, kept)) {
-          quarantined.push(name);
+        const entry = quarantineEntry(resolvedRoot, name, quarantine, rootMounts, rename, kept);
+        if (entry.kind === "moved") quarantined.push(name);
+        if (entry.kind === "retained-trash") {
+          detail += `; retained discardable .trash after quarantine rename failed with ${entry.code}`;
         }
       }
       fsyncDir(root);

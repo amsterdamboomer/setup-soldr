@@ -286,6 +286,44 @@ test("a root whose session never closed is quarantined and rebuilt cold", () => 
   assert.deepEqual(fs.readdirSync(path.join(root, STATE_DIR)).filter((n) => n.startsWith("quarantine-")), []);
 });
 
+for (const code of ["EACCES", "EPERM"]) {
+  test(`a discardable top-level .trash that fails quarantine with ${code} is retained`, () => {
+    const root = path.join(mkTmp(), "root");
+    openPersistentSession(root, identity("dell-1", "1"));
+    const realRoot = fs.realpathSync(root);
+    fs.mkdirSync(path.join(root, ".trash"));
+    fs.writeFileSync(path.join(root, "stale-cache"), "stale");
+    const rename = (from: string, to: string) => {
+      if (from === path.join(realRoot, ".trash")) {
+        throw Object.assign(new Error(`${code}: rename '${from}' -> '${to}'`), { code });
+      }
+      fs.renameSync(from, to);
+    };
+
+    const next = openPersistentSession(root, identity("dell-1", "2"), { rename });
+    assert.equal(next.outcome, "recovered");
+    assert.match(next.detail, /retained discardable \.trash/);
+    assert.match(next.detail, new RegExp(code));
+    assert.deepEqual(next.quarantined, ["stale-cache"]);
+    assert.equal(fs.existsSync(path.join(root, "stale-cache")), false);
+    assert.ok(fs.statSync(path.join(root, ".trash")).isDirectory());
+    assert.equal(openPersistentSession(root, identity("dell-1", "2"), { rename }).outcome, "reentrant");
+  });
+
+  test(`a normal cache entry that fails quarantine with ${code} still fails recovery`, () => {
+    const root = path.join(mkTmp(), "root");
+    openPersistentSession(root, identity("dell-1", "1"));
+    fs.writeFileSync(path.join(root, "stale-cache"), "stale");
+    const rename = (from: string, to: string) => {
+      if (from === path.join(fs.realpathSync(root), "stale-cache")) {
+        throw Object.assign(new Error(`${code}: rename '${from}' -> '${to}'`), { code });
+      }
+      fs.renameSync(from, to);
+    };
+    assert.throws(() => openPersistentSession(root, identity("dell-1", "2"), { rename }), { code });
+  });
+}
+
 test("a host mount point in the root (EBUSY) is kept in place and the root still recovers", () => {
   // jw22zc3: gh-runner overlays the toolchain CAS onto <root>/rustup. rename()
   // of a mount point fails EBUSY; that used to abort recovery, leave the stale
