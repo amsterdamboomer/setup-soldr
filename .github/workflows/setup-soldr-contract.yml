@@ -164,10 +164,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
+      - name: Set up Soldr for the lint check
+        uses: ./
+        with:
+          cache: false
+          prebuild-deps: none
       - name: Check Python and CI policy
         env:
           UV_DEFAULT_INDEX: https://pypi.org/simple
-        run: uvx --from soldr==0.9.63 soldr lint --check
+        run: soldr lint --check
 
   js-build:
     needs: [pool-status, ci-mode]
