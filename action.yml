@@ -350,6 +350,18 @@ inputs:
       input still wins.
     required: false
     default: "auto"
+  ci-debuginfo:
+    description: >
+      Lean cargo build output on forge dyn runners (runner name
+      dell-<host>-dyn-<lane>-<n>), whose shared NVMe the dev/test debuginfo and
+      incremental dirs dominate (forge-ci/gh-runner#1459). "auto" (default)
+      exports CARGO_INCREMENTAL=0, CARGO_PROFILE_DEV_DEBUG=line-tables-only and
+      CARGO_PROFILE_TEST_DEBUG=line-tables-only there, each only if the job env
+      and the repo's root Cargo.toml / .cargo/config.toml leave it unset; it
+      does nothing on any other runner. "full" opts out. Release profiles are
+      never touched.
+    required: false
+    default: "auto"
   persistent-root:
     description: >
       Self-hosted runners only. A directory on the runner that keeps

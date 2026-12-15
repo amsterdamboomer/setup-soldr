@@ -100,6 +100,7 @@ export function readRawInputs(env: Record<string, string | undefined>): RawInput
     scope: get("scope"),
     downloadMirror: get("download-mirror"),
     zstdLevel: get("zstd-level"),
+    ciDebuginfo: get("ci-debuginfo"),
     snapshotRemote: get("snapshot-remote"),
     snapshotRestore: get("snapshot-restore"),
     snapshotCapture: get("snapshot-capture"),

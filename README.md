@@ -437,6 +437,7 @@ preferred for new workflows.
 |---|---|
 | `version` | Soldr release tag or version to install. Defaults to the soldr release this setup-soldr build is vendor-locked to (`src/lib/default-soldr-version.ts`), resolved with no network lookup; `ingest-soldr-release.yml` bumps it on each soldr release. Pass `latest` to resolve the newest release at run time. |
 | `source-path` | Internal development override that builds Soldr from a pinned local Git checkout such as `_vender/soldr`; the checkout must include required submodules. Release assets remain the production default. |
+| `ci-debuginfo` | `auto` (default) or `full`. On forge dyn runners (runner name `dell-<host>-dyn-<lane>-<n>`) `auto` exports `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=line-tables-only` and `CARGO_PROFILE_TEST_DEBUG=line-tables-only`, each only if unset; see [Lean cargo output on forge dyn runners](#lean-cargo-output-on-forge-dyn-runners). `full` opts out. |
 | `cross-targets` | One canonical target per job for Soldr blessed preparation; use a matrix for multiple targets. |
 | `token` | GitHub token used for authenticated release metadata and asset download requests. Defaults to `${{ github.token }}`. |
 | `cache` | Restore and save the action-managed cache/state root. |
@@ -1313,6 +1314,29 @@ cache only moves files that are already there. `persistent-root` keeps them:
 - The `cache-ledger` output records each layer's status (`hit`, `miss` or
   `seeded-from-actions`), bytes and duration; a hit is credited with the
   duration of that layer's last miss on the same root.
+
+### Lean cargo output on forge dyn runners
+
+Forge dyn runners share one NVMe per host, and cargo's dev/test debuginfo
+(`.dwo`/`.rcgu.o` files) plus incremental dirs are its largest writers
+(forge-ci/gh-runner#1459). CI reads neither. With `ci-debuginfo: auto` (the
+default), when `RUNNER_NAME` (or `FORGE_SLOT_NAME`) matches
+`dell-<host>-dyn-<lane>-<n>`, setup-soldr exports to `$GITHUB_ENV`:
+
+| Variable | Value |
+|---|---|
+| `CARGO_INCREMENTAL` | `0` |
+| `CARGO_PROFILE_DEV_DEBUG` | `line-tables-only` |
+| `CARGO_PROFILE_TEST_DEBUG` | `line-tables-only` |
+
+- Each variable is exported only if it is unset in the job and the repo's root
+  `Cargo.toml` / `.cargo/config.toml` does not set the matching key
+  (`[profile.dev] incremental`/`debug`, `[profile.test] debug`,
+  `[build] incremental`). An explicit `[profile.dev] debug` also keeps the test
+  profile, which inherits it. The main step logs a `ci-debuginfo:` line with the outcome.
+- Release profiles are never changed. Other runners are never changed.
+- Opt out with `ci-debuginfo: full`. Expect one cold compile-cache miss per
+  repo after the switch, since debuginfo is part of the cache key.
 
 ## Development
 
