@@ -87,6 +87,7 @@ EXPECTED_INPUTS = {
     "prebuild-deps-flags",
     "prebuild-deps-recipes",
     "zstd-level",
+    "ci-debuginfo",
     "prebuild-deps-delta-cache",
     "cook-delta",
     "soldr-mini-cache",
