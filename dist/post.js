@@ -60114,6 +60114,7 @@ function readRawInputs(env) {
         toolchainFile: get("toolchain-file"),
         trustMode: get("trust-mode"),
         linker: get("linker"),
+        backend: get("backend"),
         compilePriority: get("compile-priority"),
         timestamps: get("timestamps"),
         timestampFormat: get("timestamp-format"),

@@ -13,6 +13,7 @@ export type TargetCacheMode = "" | "thin" | "full" | "off" | "hot";
 export type TargetCacheProfile = "thin-v1" | "thin-v2" | "thin-v3";
 export type StatsMode = "none" | "summarize" | "detailed";
 export type CompileCacheStatsMode = "none" | "summarize" | "detailed" | "insights";
+export type CodegenBackend = "auto" | "forge" | "llvm";
 
 export interface CachePayloadEntry {
   path: string;
@@ -90,6 +91,7 @@ export interface RawInputs {
   toolchainFile: string;
   trustMode: string;
   linker: string;
+  backend?: string;
   compilePriority: string;
   timestamps: string;
   timestampFormat: string;

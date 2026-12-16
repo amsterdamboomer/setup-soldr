@@ -153,3 +153,10 @@ test("cache payload audit inputs round-trip through readRawInputs", () => {
   assert.equal(r.cachePayloadOversizeAction, "fail");
   assert.equal(r.cachePayloadTopN, "25");
 });
+
+test("backend input round-trips through readRawInputs (setup-soldr#777)", () => {
+  assert.equal(readRawInputs({ INPUT_BACKEND: "forge" }).backend, "forge");
+  assert.equal(readRawInputs({ INPUT_BACKEND: "llvm" }).backend, "llvm");
+  assert.equal(readRawInputs({ INPUT_BACKEND: "auto" }).backend, "auto");
+  assert.equal(readRawInputs({}).backend, "");
+});

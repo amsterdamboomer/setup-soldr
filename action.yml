@@ -258,6 +258,15 @@ inputs:
       default to avoid clobbering them. See issue #108.
     required: false
     default: ""
+  backend:
+    description: >
+      Codegen backend selection forwarded as SOLDR_CODEGEN_BACKEND for subsequent
+      `soldr cargo ...` steps (setup-soldr#777, soldr#4956). Accepted values:
+      `auto` (default — Linux uses Forge on supported rustc pins and falls back
+      to LLVM; Windows and macOS use LLVM), `forge` (require Forge and fail when
+      unavailable), and `llvm` (force LLVM). Selection policy stays inside Soldr.
+    required: false
+    default: "auto"
   compile-priority:
     description: >
       Compiler/linker child-process priority forwarded as

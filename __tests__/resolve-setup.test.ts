@@ -2670,3 +2670,33 @@ test("gh-runner#930: SETUP_SOLDR_SOLDR_URL replaces the release pick; an explici
 
   await assert.rejects(run({}, { SETUP_SOLDR_SOLDR_URL: overrideEnv.SETUP_SOLDR_SOLDR_URL }), /SHA256/);
 });
+
+test("setup-soldr#777: backend input defaults to auto, forwards SOLDR_CODEGEN_BACKEND, and validates values", async () => {
+  // Omitted input -> auto on Linux
+  const omitted = await run({}, {});
+  assert.equal(omitted.result.envExports["SOLDR_CODEGEN_BACKEND"], "auto");
+
+  // Explicit auto
+  const auto = await run({}, { INPUT_BACKEND: "auto" });
+  assert.equal(auto.result.envExports["SOLDR_CODEGEN_BACKEND"], "auto");
+
+  // Explicit forge and llvm overrides
+  const forge = await run({}, { INPUT_BACKEND: "forge" });
+  assert.equal(forge.result.envExports["SOLDR_CODEGEN_BACKEND"], "forge");
+
+  const llvm = await run({}, { INPUT_BACKEND: "llvm" });
+  assert.equal(llvm.result.envExports["SOLDR_CODEGEN_BACKEND"], "llvm");
+
+  // Inherited SOLDR_CODEGEN_BACKEND preserved when backend input is omitted
+  const inherited = await run({}, { SOLDR_CODEGEN_BACKEND: "llvm" });
+  assert.equal(inherited.result.envExports["SOLDR_CODEGEN_BACKEND"], "llvm");
+
+  // Windows & macOS auto still forwards auto (policy lives in Soldr -> LLVM fallback)
+  const mac = await resolveOnPlatform("darwin", []);
+  assert.equal(mac.result.envExports["SOLDR_CODEGEN_BACKEND"], "auto");
+  const win = await resolveOnPlatform("win32", []);
+  assert.equal(win.result.envExports["SOLDR_CODEGEN_BACKEND"], "auto");
+
+  // Invalid backend fails loudly
+  await assert.rejects(run({}, { INPUT_BACKEND: "cranelift" }), /invalid 'backend' input/);
+});

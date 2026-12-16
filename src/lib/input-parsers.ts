@@ -5,7 +5,7 @@
 // Split out of resolve-setup.ts so the orchestration module stays
 // focused on cache-key derivation and side-effecting work.
 
-import type { CompileCacheStatsMode, StatsMode } from "./types.js";
+import type { CodegenBackend, CompileCacheStatsMode, StatsMode } from "./types.js";
 
 /**
  * Parse the `cache-shutdown-on-idle` input into a seconds count.
@@ -95,4 +95,15 @@ export function normalizeCompileCacheStats(raw: string): CompileCacheStatsMode {
   if (v === "insights") return "insights";
   if (v === "detailed") return "detailed";
   return "summarize";
+}
+
+/**
+ * Parse the `backend` input (`auto` | `forge` | `llvm`, setup-soldr#777).
+ * Empty string defaults to `auto`. Throws on unknown values so typos fail fast.
+ */
+export function parseCodegenBackend(raw: string): CodegenBackend {
+  const value = raw.trim().toLowerCase();
+  if (value === "" || value === "auto") return "auto";
+  if (value === "forge" || value === "llvm") return value;
+  throw new Error(`invalid 'backend' input: '${raw}'. Allowed: auto | forge | llvm`);
 }
